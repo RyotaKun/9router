@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { BaseExecutor } from "./base.js";
 import { SSE_DONE, SSE_HEADERS_NO_BUFFER } from "../utils/sseConstants.js";
 import { isMissingBrowserExecutable, resolveSystemChromeExecutable } from "./browserExecutableCheck.js";
-import { acquireBrowserContext, releaseBrowserContext } from "../services/browserPool.js";
+import { acquireBrowserContext, releaseBrowserContext, retainBrowserContext } from "../services/browserPool.js";
 import {
   NEW_THREAD_URL,
   parseCookiePairs,
@@ -439,7 +439,7 @@ export class MuseWebExecutor extends BaseExecutor {
    * Renew the session over plain HTTP, acquire the pooled browser context
    * seeded with the rotated cookies, and open a ready /thread/new page.
    */
-  async _openThreadPage(credentials, { signal, log }) {
+  async _openThreadPage(credentials, { signal, log, retain = false }) {
     const rawCookie = resolveMuseCookie(credentials);
     if (!rawCookie) throw new MuseWebAuthError("Missing muse.ai cookies");
 
@@ -469,10 +469,18 @@ export class MuseWebExecutor extends BaseExecutor {
       });
     }
 
-    const page = await pooled.context.newPage();
-    await page.goto(NEW_THREAD_URL, { waitUntil: "domcontentloaded", timeout: PAGE_READY_TIMEOUT_MS });
-    await waitForThreadReady(page);
-    return { key, page };
+    const releaseActivity = retain ? retainBrowserContext(pooled) : () => {};
+    let page;
+    try {
+      page = await pooled.context.newPage();
+      await page.goto(NEW_THREAD_URL, { waitUntil: "domcontentloaded", timeout: PAGE_READY_TIMEOUT_MS });
+      await waitForThreadReady(page);
+      return { key, page, releaseActivity };
+    } catch (error) {
+      await page?.close().catch(() => {});
+      releaseActivity();
+      throw error;
+    }
   }
 
   async execute({ model, body, stream, credentials, signal, log }) {
@@ -649,8 +657,11 @@ export class MuseWebExecutor extends BaseExecutor {
     const results = [];
 
     for (let i = 0; i < Math.max(1, n); i++) {
-      const { page } = await this._openThreadPage(credentials, { signal, log });
+      const { page, releaseActivity = () => {} } = await this._openThreadPage(credentials, { signal, log, retain: true });
+      const onAbort = () => { void page.close().catch(() => {}); };
+      signal?.addEventListener("abort", onAbort, { once: true });
       try {
+        if (signal?.aborted) throw new Error("Request aborted");
         const base = await readChatState(page);
         if (images?.length) await attachImages(page, images);
         await sendPrompt(page, mediaPrompt);
@@ -663,7 +674,9 @@ export class MuseWebExecutor extends BaseExecutor {
           ...(att.h ? { height: att.h } : {}),
         });
       } finally {
+        signal?.removeEventListener("abort", onAbort);
         await page.close().catch(() => {});
+        releaseActivity();
       }
     }
     return results;

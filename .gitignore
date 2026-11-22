@@ -15,6 +15,8 @@
 
 # next.js
 /.next/
+/.next-muse-cookie-fix/
+/.next-muse-active-fix/
 /.next-cli-build/
 /.next-production/
 /out/

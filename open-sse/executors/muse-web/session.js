@@ -91,7 +91,8 @@ export function toMuseCookies(header) {
   return parseCookiePairs(header).map(({ name, value }) => ({
     name,
     value,
-    domain: ".muse.ai",
+    // Match the shared pool's initial seeding: __Host- cookies cannot use a domain cookie.
+    domain: name.startsWith("__Host-") ? "muse.ai" : ".muse.ai",
     path: "/",
     secure: true,
     httpOnly: false,

@@ -95,9 +95,32 @@ async function resolveCloakLaunch() {
   return state.cloakLaunch;
 }
 
+function contextHasActiveWork(pooled) {
+  if ((pooled.activeRequests || 0) > 0) return true;
+  // Warmup pages remain open between requests. Ordinary work pages must be
+  // closed by their caller, and keep the context alive until then.
+  try {
+    return (pooled.context.pages?.() || []).some(
+      (page) => page !== pooled.warmupPage && !page.isClosed()
+    );
+  } catch {
+    // A disconnected context must not throw from a cleanup timer.
+    return false;
+  }
+}
+
+function poolHasActiveWork() {
+  return state.pendingContexts.size > 0 || state.launching || state.headedLaunching ||
+    [...state.contexts.values()].some(contextHasActiveWork);
+}
+
 function resetIdleTimer() {
   if (state.idleTimer) clearTimeout(state.idleTimer);
   state.idleTimer = setTimeout(() => {
+    if (poolHasActiveWork()) {
+      resetIdleTimer();
+      return;
+    }
     void shutdownPool("idle-timeout");
   }, POOL_IDLE_TIMEOUT_MS);
   state.idleTimer.unref?.();
@@ -106,6 +129,10 @@ function resetIdleTimer() {
 function evictStaleContexts() {
   const now = Date.now();
   for (const [key, pooled] of state.contexts) {
+    if (contextHasActiveWork(pooled)) {
+      pooled.lastUsed = now;
+      continue;
+    }
     if (now - pooled.lastUsed > CONTEXT_TTL_MS) {
       console.log(
         "[BrowserPool] Evicted stale context",
@@ -249,7 +276,7 @@ async function launchBrowser(options) {
   }
 }
 
-function parseCookieString(raw, domain) {
+export function parseCookieString(raw, domain) {
   return raw
     .split(";")
     .map((p) => p.trim())
@@ -263,7 +290,8 @@ function parseCookieString(raw, domain) {
       return {
         name,
         value,
-        domain: domain.startsWith(".") ? domain : `.${domain}`,
+        // __Host- cookies must remain host-only; a leading dot is rejected by Chromium.
+        domain: name.startsWith("__Host-") ? domain.replace(/^\./, "") : (domain.startsWith(".") ? domain : `.${domain}`),
         path: "/",
         expires: -1,
         httpOnly: false,
@@ -387,6 +415,7 @@ export async function acquireBrowserContext(key, options) {
       context,
       warmupPage,
       lastUsed: Date.now(),
+      activeRequests: 0,
       isStealth,
     };
     state.contexts.set(poolKey, pooled);
@@ -407,6 +436,26 @@ export async function acquireBrowserContext(key, options) {
 
 export async function openPage(pooled) {
   return pooled.context.newPage();
+}
+
+/** Keep a context alive during request setup, polling and media download.
+ * The returned release function is idempotent and does not close the context.
+ * Explicit releaseBrowserContext/shutdownPool still force cleanup when needed.
+ */
+export function retainBrowserContext(pooled) {
+  if (state.contexts.get(pooled.id) !== pooled) throw new Error("Browser context is no longer pooled");
+  pooled.activeRequests = (pooled.activeRequests || 0) + 1;
+  pooled.lastUsed = state.lastActivity = Date.now();
+  resetIdleTimer();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (state.contexts.get(pooled.id) !== pooled) return;
+    pooled.activeRequests = Math.max(0, pooled.activeRequests - 1);
+    pooled.lastUsed = state.lastActivity = Date.now();
+    resetIdleTimer();
+  };
 }
 
 export async function releaseBrowserContext(key) {
@@ -479,6 +528,7 @@ export function getBrowserPoolStatus() {
   return {
     enabled: isPoolEnabled(),
     contexts: state.contexts.size,
+    activeRequests: [...state.contexts.values()].reduce((n, pooled) => n + (pooled.activeRequests || 0), 0),
     browserRunning: state.browser !== null || state.headedBrowser !== null,
     engine: state.engine,
     stealthAvailable: state.engine === "obscura" || state.cloakLaunch !== null,
