@@ -17,6 +17,7 @@
 /.next/
 /.next-muse-cookie-fix/
 /.next-muse-active-fix/
+/.next-azure-claude/
 /.next-cli-build/
 /.next-production/
 /out/
