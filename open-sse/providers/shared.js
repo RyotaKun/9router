@@ -24,6 +24,19 @@ export function mapStainlessArch() {
 export const ANTHROPIC_API_VERSION = "2023-06-01";
 export const CLAUDE_CLI_VERSION = "2.1.280";
 
+// Azure AI Foundry serves Claude deployments on an Anthropic-native route
+// (<resource>.services.ai.azure.com/anthropic -> /v1/messages), not /chat/completions.
+// A connection whose azureEndpoint path ends in /anthropic is therefore claude-format.
+export function isAzureAnthropicEndpoint(credentials) {
+  const raw = credentials?.providerSpecificData?.azureEndpoint;
+  if (typeof raw !== "string" || !raw) return false;
+  try {
+    return new URL(raw).pathname.replace(/\/+$/, "").toLowerCase().endsWith("/anthropic");
+  } catch {
+    return false;
+  }
+}
+
 // Shared Claude-compatible API headers (reused across claude-format providers)
 export const CLAUDE_API_HEADERS = {
   "Anthropic-Version": ANTHROPIC_API_VERSION,

@@ -1,5 +1,5 @@
 import { PROVIDERS } from "../config/providers.js";
-import { OPENAI_COMPAT_BASE, ANTHROPIC_COMPAT_BASE } from "../providers/shared.js";
+import { OPENAI_COMPAT_BASE, ANTHROPIC_COMPAT_BASE, isAzureAnthropicEndpoint } from "../providers/shared.js";
 
 const OPENAI_COMPATIBLE_PREFIX = "openai-compatible-";
 const OPENAI_COMPATIBLE_DEFAULTS = {
@@ -136,6 +136,9 @@ export function getTargetFormat(provider, credentials = null) {
     return resolveOpenAICompatibleApiType(provider, credentials) === "responses" ? "openai-responses" : "openai";
   }
   if (isAnthropicCompatible(provider)) {
+    return "claude";
+  }
+  if (provider === "azure" && isAzureAnthropicEndpoint(credentials)) {
     return "claude";
   }
   const config = getProviderConfig(provider, credentials);

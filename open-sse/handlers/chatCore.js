@@ -254,8 +254,9 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     delete translatedBody.max_tokens;
   }
 
-  // For Azure and OpenAI targets, strip non-OpenAI thinking fields
-  if (finalFormat === "openai" || provider === "azure" || provider === "openai") {
+  // For Azure and OpenAI targets, strip non-OpenAI thinking fields.
+  // Azure Claude deployments (/anthropic endpoint) are claude-format and keep native thinking.
+  if (finalFormat === "openai" || ((provider === "azure" || provider === "openai") && finalFormat !== "claude")) {
     delete translatedBody.thinking;
     delete translatedBody.thinking_budget;
     delete translatedBody.output_config;

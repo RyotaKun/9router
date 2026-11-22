@@ -1,4 +1,5 @@
 import { DefaultExecutor } from "./default.js";
+import { ANTHROPIC_API_VERSION, isAzureAnthropicEndpoint } from "../providers/shared.js";
 
 export class AzureExecutor extends DefaultExecutor {
   constructor() {
@@ -9,6 +10,11 @@ export class AzureExecutor extends DefaultExecutor {
     const azureEndpoint = credentials?.providerSpecificData?.azureEndpoint
       || process.env.AZURE_ENDPOINT
       || "https://api.openai.com";
+
+    // Azure AI Foundry Claude deployment: Anthropic-native route, no api-version query param.
+    if (isAzureAnthropicEndpoint(credentials)) {
+      return `${azureEndpoint.replace(/\/+$/, "")}/v1/messages`;
+    }
 
     const deployment = credentials?.providerSpecificData?.deployment
       || model
@@ -42,6 +48,13 @@ export class AzureExecutor extends DefaultExecutor {
       "Content-Type": "application/json",
       ...this.config.headers
     };
+
+    if (isAzureAnthropicEndpoint(credentials)) {
+      if (credentials?.apiKey) headers["x-api-key"] = credentials.apiKey;
+      headers["anthropic-version"] = ANTHROPIC_API_VERSION;
+      if (stream) headers["Accept"] = "text/event-stream";
+      return headers;
+    }
 
     const apiKey = credentials?.apiKey
       || credentials?.accessToken
@@ -79,6 +92,10 @@ export class AzureExecutor extends DefaultExecutor {
       || "gpt-4";
 
     transformed.model = deployment;
+
+    // Claude-format body is already built by the translator; none of the OpenAI-only
+    // rewrites below (max_completion_tokens, reasoning_effort, tool cap) apply.
+    if (isAzureAnthropicEndpoint(credentials)) return transformed;
 
     // Azure OpenAI strictly rejects vendor/Anthropic thinking parameters
     delete transformed.thinking;

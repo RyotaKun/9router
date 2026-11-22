@@ -139,8 +139,9 @@ function resolveFormat(targetFormat, model, provider) {
   if (transportFmt) return transportFmt;
   const providerFmt = provider ? PROVIDERS[provider]?.thinkingFormat : null;
   if (providerFmt) return providerFmt;
-  if (provider === "azure" || provider === "openai") {
+  if ((provider === "azure" || provider === "openai") && targetFormat !== "claude") {
     // Azure and OpenAI endpoints only accept OpenAI reasoning format (reasoning_effort), never vendor-custom body.thinking
+    // (an Azure /anthropic deployment resolves to claude format and takes native thinking instead)
     return "openai";
   }
   const caps = getCapabilitiesForModel(provider, model);
