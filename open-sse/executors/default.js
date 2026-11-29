@@ -205,6 +205,18 @@ export class DefaultExecutor extends BaseExecutor {
     for (const hook of desc.hooks || []) HEADER_HOOKS[hook]?.(headers, credentials);
     applyAuth(headers, desc, credentials);
 
+    // Forward calling client's User-Agent and apply provider customHeaders for openai-compatible-* gateways
+    if (this.provider?.startsWith?.("openai-compatible-")) {
+      const customHeaders = credentials?.providerSpecificData?.customHeaders;
+      if (customHeaders && typeof customHeaders === "object") {
+        Object.assign(headers, customHeaders);
+      }
+      if (!headers["User-Agent"] && !headers["user-agent"]) {
+        const clientUa = credentials?.rawHeaders?.["user-agent"];
+        if (clientUa) headers["User-Agent"] = clientUa;
+      }
+    }
+
     // anthropic-compatible-* nodes serving a real Claude model sit in front of
     // Anthropic itself (a rotating multi-account proxy, a corporate gateway),
     // so the request needs the same beta flags the `claude` provider sends:
