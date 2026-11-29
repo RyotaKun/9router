@@ -1,5 +1,6 @@
 // Azure OpenAI TTS — model format: "deployment" or "deployment/voice"
 import { Buffer } from "node:buffer";
+import { proxyAwareFetch } from "../../utils/proxyFetch.js";
 
 const DEFAULT_AZURE_TTS_API_VERSION = "2025-03-01-preview";
 const DEFAULT_TTS_MODEL = "gpt-4o-mini-tts";
@@ -65,7 +66,7 @@ export default {
     if (language && ttsModel.includes("gpt-4o-mini-tts")) {
       requestBody.instructions = `Speak in ${language}.`;
     }
-    const res = await fetch(endpointUrl, {
+    const res = await proxyAwareFetch(endpointUrl, {
       method: "POST",
       headers,
       body: JSON.stringify(requestBody),
