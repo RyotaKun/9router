@@ -54,6 +54,16 @@ export const TTS_PROVIDER_CONFIG = {
     hasBrowseButton: false,
     voiceSource: "manual", // model and voice depend on the connected server
   },
+  "azure": {
+    hasLanguageDropdown: false,
+    hasLanguageHint: true,
+    hasModelSelector: true,
+    hasVoiceIdInput: false,
+    hasBrowseButton: false,
+    voiceSource: "hardcoded",
+    voiceKey: "openai-tts-voices",
+    defaultVoiceId: "alloy",
+  },
   "ollama-local": {
     hasLanguageDropdown: false,
     hasModelSelector: true,

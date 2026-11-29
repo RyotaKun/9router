@@ -120,6 +120,7 @@ export function TtsExampleCard({ providerId }) {
 
     // Re-initialize model and voice state when providerId changes
     const initialModel = (() => {
+      if (providerId === "azure") return "gpt-4o-mini-tts";
       const cfgModels = AI_PROVIDERS[providerId]?.ttsConfig?.models;
       if (cfgModels?.length) return cfgModels[0].id;
       if (config.hasModelSelector && config.modelKey) {
@@ -243,7 +244,7 @@ export function TtsExampleCard({ providerId }) {
   // For ElevenLabs/config-driven: prefer manual voiceId (if any), else fall back to selectedVoice
   const activeVoiceId = config.hasVoiceIdInput ? (voiceId || selectedVoice) : selectedVoice;
   const modelFull = (() => {
-    if (providerId === "selfhosted-tts") {
+    if (providerId === "selfhosted-tts" || providerId === "azure") {
       const model = selectedModel.trim();
       const voice = activeVoiceId.trim();
       return model ? `${providerAlias}/${model}${voice ? `/${voice}` : ""}` : "";
@@ -365,17 +366,17 @@ export function TtsExampleCard({ providerId }) {
           </Row>
 
           {/* Model selector — prefer PROVIDER_MODELS[kind=tts], else providerModels via modelKey */}
-          {providerId === "selfhosted-tts" && (
+          {(providerId === "selfhosted-tts" || providerId === "azure") && (
             <Row label="Model">
               <input
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
-                placeholder="e.g. kokoro or Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16"
+                placeholder={providerId === "azure" ? "e.g. gpt-4o-mini-tts or tts-1" : "e.g. kokoro or Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16"}
                 className="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary font-mono"
               />
             </Row>
           )}
-          {providerId !== "selfhosted-tts" && config.hasModelSelector && (config.modelKey || getModelsByProviderId(providerId).some(m => getModelKind(m) === "tts")) && (
+          {providerId !== "selfhosted-tts" && providerId !== "azure" && config.hasModelSelector && (config.modelKey || getModelsByProviderId(providerId).some(m => getModelKind(m) === "tts")) && (
             <Row label="Model">
               <select
                 value={selectedModel}
@@ -433,10 +434,25 @@ export function TtsExampleCard({ providerId }) {
             </Row>
           )}
 
-          {/* Voice chips — shown after language picked (edge-tts, local-device) or always (OpenAI/ElevenLabs/MiMo) */}
+          {/* Voice dropdown (Azure) or chips (other providers) */}
           {countryVoices.length > 0 && (
             <Row label="Voice">
-              <div className="flex flex-wrap gap-1.5">
+              {providerId === "azure" ? (
+                <select
+                  value={selectedVoice}
+                  onChange={(e) => {
+                    const v = countryVoices.find((item) => item.id === e.target.value);
+                    setSelectedVoice(e.target.value);
+                    setSelectedVoiceName(v?.name || e.target.value);
+                  }}
+                  className="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary"
+                >
+                  {countryVoices.map((v) => (
+                    <option key={v.id} value={v.id}>{v.name || v.id} ({v.id})</option>
+                  ))}
+                </select>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
                 {countryVoices.map((v) => (
                   <button
                     key={v.id}
@@ -462,7 +478,8 @@ export function TtsExampleCard({ providerId }) {
                     )}
                   </button>
                 ))}
-              </div>
+                </div>
+              )}
             </Row>
           )}
 
@@ -477,7 +494,7 @@ export function TtsExampleCard({ providerId }) {
                       setVoiceId(e.target.value);
                       setSelectedVoice(e.target.value);
                     }}
-                    placeholder={providerId === "selfhosted-tts" || providerId === "ollama-local" ? "e.g. Zoey, Easton, Freya, or default" : "e.g. CwhRBWXzGAHq8TQ4Fs17"}
+                    placeholder={providerId === "azure" ? "e.g. alloy, nova, shimmer" : (providerId === "selfhosted-tts" || providerId === "ollama-local" ? "e.g. Zoey, Easton, Freya, or default" : "e.g. CwhRBWXzGAHq8TQ4Fs17")}
                     className="w-full px-3 py-1.5 pr-7 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary font-mono"
                   />
                   {voiceId && (

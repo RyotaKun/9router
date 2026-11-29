@@ -4,6 +4,7 @@ import edgeTts, { fetchEdgeTtsVoices } from "./edgeTts.js";
 import localDevice, { fetchLocalDeviceVoices } from "./localDevice.js";
 import elevenlabs, { fetchElevenLabsVoices } from "./elevenlabs.js";
 import openai from "./openai.js";
+import azure from "./azure.js";
 import openrouter from "./openrouter.js";
 import gemini, { fetchGeminiVoices } from "./gemini.js";
 import xiaomiMimo from "./xiaomi-mimo.js";
@@ -19,6 +20,7 @@ const SPECIAL_ADAPTERS = {
   "local-device": localDevice,
   elevenlabs,
   openai,
+  azure,
   openrouter,
   gemini,
   "xiaomi-mimo": xiaomiMimo,

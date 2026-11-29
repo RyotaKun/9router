@@ -104,7 +104,9 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
 
     // Azure: Strictly route to connection matching deployment / model name
     if (providerId === "azure" && model) {
-      const modelLower = model.toLowerCase();
+      // Support TTS "deployment/voice" format by matching against the deployment segment as well
+      const baseModel = model.includes("/") ? model.split("/")[0] : model;
+      const modelLower = baseModel.toLowerCase();
       const exactMatching = availableConnections.filter(c => {
         const d = c.providerSpecificData?.deployment || c.connectionName;
         return d && (d.toLowerCase() === modelLower || d.toLowerCase().replace(/[-_.]/g, "") === modelLower.replace(/[-_.]/g, ""));
