@@ -16,7 +16,8 @@ export class AzureExecutor extends DefaultExecutor {
       return `${azureEndpoint.replace(/\/+$/, "")}/v1/messages`;
     }
 
-    const deployment = credentials?.providerSpecificData?.deployment
+    const data = credentials?.providerSpecificData;
+    const deployment = (data?.deploymentMode === "pool" && model) || data?.deployment
       || model
       || process.env.AZURE_DEPLOYMENT
       || "gpt-4";
@@ -40,7 +41,7 @@ export class AzureExecutor extends DefaultExecutor {
     const apiVersion = credentials?.providerSpecificData?.apiVersion
       || process.env.AZURE_API_VERSION
       || "2024-10-01-preview";
-    return `${endpoint}/openai/deployments/${deployment}/chat/completions?api-version=${apiVersion}`;
+    return `${endpoint}/openai/deployments/${encodeURIComponent(deployment)}/chat/completions?api-version=${apiVersion}`;
   }
 
   buildHeaders(credentials, stream = true) {
