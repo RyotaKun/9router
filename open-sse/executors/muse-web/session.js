@@ -86,12 +86,15 @@ export function missingSessionCookies(pairs) {
   return SESSION_COOKIES.filter((name) => !names.has(name));
 }
 
-/** Playwright addCookies() shape for the .muse.ai domain. */
+/**
+ * Playwright addCookies() shape for the .muse.ai domain. `__Host-` cookies
+ * (e.g. `__Host-hatch_one_tap`) are seeded host-only on `muse.ai`: a dotted
+ * Domain makes Chrome reject the whole batch with "Invalid cookie fields".
+ */
 export function toMuseCookies(header) {
   return parseCookiePairs(header).map(({ name, value }) => ({
     name,
     value,
-    // Match the shared pool's initial seeding: __Host- cookies cannot use a domain cookie.
     domain: name.startsWith("__Host-") ? "muse.ai" : ".muse.ai",
     path: "/",
     secure: true,

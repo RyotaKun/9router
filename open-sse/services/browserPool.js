@@ -287,11 +287,13 @@ export function parseCookieString(raw, domain) {
       const name = pair.slice(0, eq).trim();
       const value = pair.slice(eq + 1).trim();
       if (!name || !value) return null;
+      // `__Host-` cookies must be host-only: Chrome rejects the whole
+      // addCookies() batch ("Invalid cookie fields") when one carries a dotted Domain.
+      const host = domain.replace(/^\./, "");
       return {
         name,
         value,
-        // __Host- cookies must remain host-only; a leading dot is rejected by Chromium.
-        domain: name.startsWith("__Host-") ? domain.replace(/^\./, "") : (domain.startsWith(".") ? domain : `.${domain}`),
+        domain: name.startsWith("__Host-") ? host : `.${host}`,
         path: "/",
         expires: -1,
         httpOnly: false,
