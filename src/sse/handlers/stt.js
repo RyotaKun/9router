@@ -80,6 +80,18 @@ export async function handleStt(request) {
     return errorResponse(result.status || HTTP_STATUS.BAD_GATEWAY, result.error || "STT failed");
   }
 
+  // The local caption route has one explicitly selected upstream and cannot roll over to another account.
+  if (provider === "selfhosted-stt" && model === "faster-whisper-base") {
+    const address = process.env.FASTER_WHISPER_TRANSCRIPTION_URL;
+    if (!address) return errorResponse(503, "Local faster-whisper is not configured");
+    let endpoint;
+    try { endpoint = new URL(address); } catch { return errorResponse(503, "Invalid local caption endpoint"); }
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname) || !["http:","https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) return errorResponse(503, "Local caption endpoint must use loopback");
+    const sttConfig = { ...AI_PROVIDERS[provider].sttConfig, baseUrl: endpoint.href, authType: "none", forwardTimestampGranularities: true };
+    const result = await handleSttCore({ provider, model, formData, sttConfig });
+    return result.success ? result.response : errorResponse(result.status || 503, "Local faster-whisper could not transcribe the recording");
+  }
+
   // Credentialed — fallback loop
   const excludeConnectionIds = new Set();
   let lastError = null;

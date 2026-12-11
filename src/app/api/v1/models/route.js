@@ -690,10 +690,16 @@ export async function buildModelsList(kindFilter, options = {}) {
     }
   }
 
+  // This loopback transcription route has no provider connection row.
+  const localCaptionModel = "selfhosted-stt/faster-whisper-base";
+  const localCaptions = !!process.env.FASTER_WHISPER_TRANSCRIPTION_URL;
+  if (localCaptions && kindFilter.includes("stt") && !isDisabled("selfhosted-stt", "faster-whisper-base")) {
+    models.push({ id: localCaptionModel, object: "model", owned_by: "selfhosted-stt", kind: "stt", capabilities: getCapabilitiesForModel("selfhosted-stt", "faster-whisper-base") });
+  }
   const dedupedModels = [];
   const seenModelIds = new Set();
   for (const model of models) {
-    if (!model?.id || seenModelIds.has(model.id)) continue;
+    if (!model?.id || seenModelIds.has(model.id) || (model.id === localCaptionModel && !localCaptions)) continue;
     seenModelIds.add(model.id);
     dedupedModels.push(model);
   }

@@ -34,6 +34,7 @@ export default {
     },
   },
   models: [
+    { id: "faster-whisper-base", name: "Faster Whisper Base (local captions)", params: ["language", "response_format", "timestamp_granularities[]"], kind: "stt", transport: "faster-whisper-local" },
     { id: "whisper-1", name: "Whisper (self-hosted)", params: ["language", "response_format", "temperature", "prompt"], kind: "stt" },
   ],
   serviceKinds: ["stt"],

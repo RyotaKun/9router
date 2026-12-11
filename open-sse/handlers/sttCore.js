@@ -248,7 +248,13 @@ async function transcribeOpenAICompatible(cfg, file, model, token, formData) {
     const v = formData.get(k);
     if (v !== null && v !== undefined && v !== "") fd.append(k, v);
   }
-  const res = await fetch(cfg.baseUrl, { method: "POST", headers: buildAuthHeaders(cfg, token), body: fd });
+  if (cfg.forwardTimestampGranularities) {
+    for (const granularity of formData.getAll("timestamp_granularities[]")) {
+      if (granularity !== "word" && granularity !== "segment") return createErrorResult(400, "Invalid timestamp granularity");
+      fd.append("timestamp_granularities[]", granularity);
+    }
+  }
+  const res = await fetch(cfg.baseUrl, { method: "POST", headers: buildAuthHeaders(cfg, token), body: fd, redirect: cfg.forwardTimestampGranularities ? "error" : "follow" });
   if (!res.ok) return upstreamError(res);
   const ct = res.headers.get("content-type") || "application/json";
   const txt = await res.text();
