@@ -2,6 +2,8 @@
 
 This guide sets up your custom `RyotaKun/9router` fork in production standalone mode on `http://127.0.0.1:20128`.
 
+Already running 9Router and want a newer upstream version? Follow [UPGRADE_FROM_UPSTREAM.md](UPGRADE_FROM_UPSTREAM.md).
+
 ---
 
 ## Quick Agent Prompt (Copy-Paste)
