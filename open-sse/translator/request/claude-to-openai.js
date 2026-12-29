@@ -13,9 +13,13 @@ export function claudeToOpenAIRequest(model, body, stream, credentials, opts = {
     stream: stream
   };
 
-  // Max tokens (OpenAI o-series & gpt-5+ require max_completion_tokens)
+  // Max tokens — cap at the model's real output ceiling (opts.modelMaxOutput,
+  // threaded from translateRequest), not the conservative 64000 default,
+  // mirroring openai-to-claude. Otherwise a client cap like 128000 for a
+  // 270000-output model is silently halved on this leg.
+  // OpenAI o-series & gpt-5+ require max_completion_tokens.
   if (body.max_tokens) {
-    const tokens = adjustMaxTokens(body);
+    const tokens = adjustMaxTokens(body, opts.modelMaxOutput || undefined);
     if (/gpt-5|o[134]-|o[134]$|codex/i.test(model)) {
       result.max_completion_tokens = tokens;
     } else {
