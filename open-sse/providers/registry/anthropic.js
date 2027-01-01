@@ -19,7 +19,9 @@ export default {
     format: "claude",
     headers: {
       "anthropic-version": "2023-06-01",
-      "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14",
+      // No claude-code-20250219 here: Anthropic bills requests carrying it as Claude
+      // Code, and plan API credits reject those with "credit balance is too low".
+      "Anthropic-Beta": "interleaved-thinking-2025-05-14",
     },
   },
   models: [

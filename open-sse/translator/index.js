@@ -10,6 +10,7 @@ import { captureSessionId } from "../utils/sessionManager.js";
 import { ensureStreamToolCallIds } from "../utils/streamHelpers.js";
 import { AntigravityExecutor } from "../executors/antigravity.js";
 import { PROVIDERS } from "../providers/index.js";
+import { CLAUDE_SYSTEM_PROMPT } from "../config/appConstants.js";
 import opencode from "../providers/registry/opencode.js";
 import { getCapabilitiesForModel } from "../providers/capabilities.js";
 import { ROLE, GEMINI_ROLE } from "./schema/roles.js";
@@ -52,6 +53,14 @@ function stripContentTypes(body, stripList = []) {
     msg.content = msg.content.filter(part => !shouldStrip(part.type));
     if (msg.content.length === 0) msg.content = "";
   }
+}
+
+// openai-to-claude always prepends the Claude Code identity prompt. Only that first
+// block is removed, so a system prompt the client sent itself is left alone.
+function dropInjectedClaudeCodePrompt(body) {
+  if (!Array.isArray(body?.system) || body.system[0]?.text !== CLAUDE_SYSTEM_PROMPT) return;
+  body.system = body.system.slice(1);
+  if (body.system.length === 0) delete body.system;
 }
 
 // Role the client's conversation actually ended on, in the source format's own
@@ -140,6 +149,12 @@ export function translateRequest(sourceFormat, targetFormat, model, body, stream
         }
       }
     }
+  }
+
+  // Anthropic API-key traffic is not Claude Code: with the injected identity prompt,
+  // Anthropic refuses plan API credits ("credit balance is too low").
+  if (provider === "anthropic" && targetFormat === FORMATS.CLAUDE && sourceFormat !== FORMATS.CLAUDE) {
+    dropInjectedClaudeCodePrompt(result);
   }
 
   // Normalize thinking to the target provider-native format (config-driven, capability-aware).
